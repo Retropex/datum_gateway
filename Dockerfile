@@ -1,4 +1,4 @@
-FROM debian:bookworm-slim AS builder
+FROM debian:trixie-slim AS builder
 
 # Install dependencies for building
 RUN apt-get update && apt-get install -y \
@@ -13,25 +13,23 @@ RUN apt-get update && apt-get install -y \
     git \
     curl \
     ca-certificates \
+    rustup \
     --no-install-recommends \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
-
-# Rust, for the Stratum V2 protocol layer, stratum-mining/sv2-ffi
-# (doc/STRATUM_V2.md); Debian bookworm's is older than the 1.75 it needs
-RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
-ENV PATH="/root/.cargo/bin:${PATH}"
 
 WORKDIR /build
 
 # Copy entire repository for git information
 COPY . .
 
+RUN rustup install stable && rustup default stable
+
 # Build the application with optimization flags
 RUN cmake -DCMAKE_BUILD_TYPE=Release . && make -j$(nproc)
 
 # Use the same Debian version for runtime to ensure library compatibility
-FROM debian:bookworm-slim AS runtime
+FROM debian:trixie-slim AS runtime
 
 # Install only runtime dependencies
 RUN apt-get update && apt-get install -y \
